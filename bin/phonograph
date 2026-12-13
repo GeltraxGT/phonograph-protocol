@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Phonograph Protocol CLI (Slice B).
+
+Subcommands:
+  demo   small side-by-side run (disc vs digital, same scenario/seed)
+  bench  full policies x scenarios x seeds benchmark -> bench/results.json
+  sim    one run_simulation(policy, scenario, seed=...) call as JSON
+
+Exit codes (SPEC.md Appendix A):
+  0  success
+  2  refusal: core absent/incompatible, or invalid usage.
+     No fabricated output; no results file written or overwritten.
+  1  runtime failure while the core was present.
+
+Stdlib only. The benchmark logic lives in bench/bench.py and is loaded
+by path so this script works from any working directory.
+"""
+
+import argparse
+import importlib.util
+import json
+import os
+import sys
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_bench():
+    path = os.path.join(REPO_ROOT, "bench", "bench.py")
+    spec = importlib.util.spec_from_file_location("phonograph_bench", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+bench = _load_bench()
+
+
+def cmd_sim(args):
+    try:
+        run_simulation = bench.load_core()
+    except bench.CoreAbsent as exc:
+        print("refusing: %s" % exc, file=sys.stderr)
+        return 2
+    try:
+        metrics = bench.canonical_metrics(
+            run_simulation(args.policy, args.scenario, seed=args.seed))
+    except Exception as exc:
+        print("sim failed: %s: %s" % (type(exc).__name__, exc),
+              file=sys.stderr)
+        return 1
+    print(json.dumps({
+        "policy": args.policy,
+        "scenario": args.scenario,
+        "seed": args.seed,
+        "metrics": metrics,
+    }, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_demo(args):
+    try:
+        run_simulation = bench.load_core()
+    except bench.CoreAbsent as exc:
+        print("refusing to fabricate a demo: %s" % exc, file=sys.stderr)
+        return 2
+    try:
+        rows = []
+        for policy in ("disc", "cylinder", "digital",
+                       "digital_replicated"):
+            metrics = bench.canonical_metrics(
+                run_simulation(policy, args.scenario, seed=args.seed))
+            rows.append((policy, metrics))
+    except Exception as exc:
+        print("demo failed: %s: %s" % (type(exc).__name__, exc),
+              file=sys.stderr)
+        return 1
+    print("Phonograph Protocol demo — scenario=%s seed=%d "
+          "(simulation, not archival advice)" % (args.scenario, args.seed))
+    for policy, metrics in rows:
+        shown = {k: metrics[k] for k in
+                 ("fidelity_mean", "fidelity_final", "fidelity_min",
+                  "plays_completed", "skips", "segments_lost",
+                  "copies_made", "silent_corruptions",
+                  "detected_corruptions", "cost") if k in metrics}
+        print("  %-20s %s" % (policy, json.dumps(shown, sort_keys=True)
+                              if shown else json.dumps(metrics,
+                                                       sort_keys=True)))
+    print("Full benchmark: bin/phonograph bench")
+    return 0
+
+
+def cmd_bench(args):
+    bench_argv = ["--seeds", args.seeds]
+    if args.output:
+        bench_argv += ["--output", args.output]
+    return bench.main(bench_argv)
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="phonograph",
+        description="Phonograph Protocol: groove-storage simulation. "
+                    "Exit 0 success, 2 refusal (core absent/invalid "
+                    "usage), 1 runtime failure.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_demo = sub.add_parser("demo", help="side-by-side demo run")
+    p_demo.add_argument("--scenario", choices=bench.SCENARIOS,
+                        default="repeated_access")
+    p_demo.add_argument("--seed", type=int, default=1)
+    p_demo.set_defaults(func=cmd_demo)
+
+    p_bench = sub.add_parser(
+        "bench", help="full benchmark, writes bench/results.json")
+    p_bench.add_argument("--seeds", default=",".join(
+        str(s) for s in bench.DEFAULT_SEEDS),
+        help="comma-separated seeds (default: %(default)s)")
+    p_bench.add_argument("--output", default=None,
+                         help="results path (default: bench/results.json)")
+    p_bench.set_defaults(func=cmd_bench)
+
+    p_sim = sub.add_parser("sim", help="one simulation run as JSON")
+    p_sim.add_argument("--policy", choices=bench.POLICIES, required=True)
+    p_sim.add_argument("--scenario", choices=bench.SCENARIOS,
+                       required=True)
+    p_sim.add_argument("--seed", type=int, default=1)
+    p_sim.set_defaults(func=cmd_sim)
+    return parser
+
+
+def main(argv=None):
+    # argparse exits 2 on invalid usage, matching the refusal code.
+    args = build_parser().parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
