@@ -2,10 +2,420 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Phonograph Protocol — demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phonograph Protocol — groove storage, worn by reading</title>
+<meta name="description" content="In-browser simulation: data cut into a groove, worn by every play, skipped by dust, degraded by copying — against digital storage that reads free but rots silently.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231a1512'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23c8a86a' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23c8a86a' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23b5533c'/%3E%3C/svg%3E">
+<style>
+  :root{--paper:#f4eee3;--paper2:#ece2cf;--ink:#211a13;--muted:#6d5f4c;--shellac:#1a1512;--brass:#a87f3d;--brass2:#c8a86a;--rust:#b5533c;--teal:#2e6b62;--line:#d8cbb2;--card:#fbf7ec;--focus:#8a5a12}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Georgia,"Iowan Old Style","Times New Roman",serif}
+  button,label,.counter b,.keys{font-family:ui-sans-system,system-ui,-apple-system,"Segoe UI",sans-serif}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+  header{border-bottom:2px solid var(--ink);padding:28px 20px 18px;max-width:1180px;margin:0 auto}
+  .kicker{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--rust);font-weight:700;margin:0 0 8px}
+  h1{font-size:clamp(32px,5vw,54px);line-height:1.02;margin:0 0 10px;font-weight:600}
+  h1 em{color:var(--rust)}
+  .lede{max-width:72ch;margin:0;color:#3d3326;font-size:18px}
+  .label-sim{display:inline-block;margin-top:14px;border:1.5px solid var(--ink);padding:6px 12px;font-family:system-ui,sans-serif;font-size:13px;font-weight:700;background:var(--card)}
+  main{max-width:1180px;margin:0 auto;padding:20px;display:grid;gap:18px}
+  .grid{display:grid;grid-template-columns:minmax(320px,1.15fr) minmax(300px,.85fr);gap:18px;align-items:start}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1.5px solid var(--ink);padding:18px;box-shadow:5px 5px 0 var(--paper2)}
+  .card h2{margin:0 0 6px;font-size:22px}
+  .card p.sub{margin:0 0 14px;color:var(--muted);font-size:15px}
+  canvas{display:block;width:100%;height:auto;background:radial-gradient(circle at 50% 42%,#2a211a,var(--shellac) 72%)}
+  #curve{background:var(--card);border:1px solid var(--line)}
+  .stage-wrap{position:relative}
+  #loading{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:var(--shellac);color:var(--paper);font-family:system-ui,sans-serif;text-align:center;padding:20px}
+  #loading[hidden]{display:none}
+  .spin{width:44px;height:44px;border-radius:50%;border:3px solid #4a3b2a;border-top-color:var(--brass2);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  fieldset{border:1px solid var(--line);margin:0 0 14px;padding:12px}
+  legend{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:0 6px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opts label{border:1.5px solid var(--ink);padding:8px 12px;cursor:pointer;background:#fff8;font-size:14px;font-weight:600}
+  .opts label:has(input:checked){background:var(--ink);color:var(--paper)}
+  .opts input{accent-color:var(--rust);margin-right:6px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+  button{border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);padding:10px 16px;font-size:15px;font-weight:700;cursor:pointer}
+  button:hover{background:var(--paper2)}
+  button.primary{background:var(--rust);border-color:var(--rust);color:#fff}
+  .counters{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:480px){.counters{grid-template-columns:1fr}}
+  .counter{border:1px solid var(--line);padding:10px 12px;background:#fff9}
+  .counter span{display:block;font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .counter b{font-size:20px}
+  .counter i{display:block;font-style:normal;font-size:14px;color:#4a3f30}
+  #verdict{border-left:5px solid var(--brass);padding:10px 14px;background:#fff9;margin:14px 0 0;font-size:17px}
+  #log{margin:0;padding-left:22px;max-height:190px;overflow:auto;font-size:15px}
+  #log li{margin:4px 0}
+  .keys{font-size:13px;color:var(--muted)}
+  kbd{border:1px solid var(--muted);border-bottom-width:2px;padding:0 6px;border-radius:4px;background:var(--card);font-family:ui-monospace,monospace;font-size:12px;color:var(--ink)}
+  .legend{display:flex;gap:20px;flex-wrap:wrap;font-family:system-ui,sans-serif;font-size:14px;margin:8px 0}
+  .sw{display:inline-block;width:26px;height:4px;vertical-align:middle;margin-right:7px}
+  footer{max-width:1180px;margin:0 auto;padding:6px 20px 36px;color:var(--muted);font-size:15px}
+  .check{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--rust)}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
 </head>
 <body>
-<h1>Phonograph Protocol</h1>
-<p>Demo lands with Slice C. See CONTRACT.md.</p>
+<header>
+  <p class="kicker">Crazy slate 10 · Research toy / simulation</p>
+  <h1>Phonograph <em>Protocol</em></h1>
+  <p class="lede">Data is cut into a groove, and reading is physical: every play wears it, dust makes the needle skip, and every analog copy is a little worse than its parent. Digital storage reads for free and copies exactly — but bits rot silently, and the failure, when it comes, is a cliff. Watch which kind of decay you would rather live with.</p>
+  <p class="label-sim">In-browser simulation — qualitative mirror of the core rules. Benchmark numbers in the repository are authoritative; nothing here is measured audio.</p>
+</header>
+<main>
+  <div class="grid">
+    <section class="card" aria-labelledby="stage-h">
+      <h2 id="stage-h">The groove</h2>
+      <p class="sub">The brass needle tracks as it plays; the groove visibly fades as fidelity is spent. A skip throws the needle and loses a segment — counted, never silent.</p>
+      <div class="stage-wrap">
+        <canvas id="stage" width="720" height="560" role="img" aria-label="Animated groove visual. Use the counters and event log beside it for the same information in words."></canvas>
+        <div id="loading" role="status" aria-live="polite">
+          <div class="spin" aria-hidden="true"></div>
+          <p><strong>Cutting the groove…</strong><br>Loading the in-browser simulation.</p>
+        </div>
+      </div>
+      <noscript><p><strong>JavaScript is off.</strong> The simulation needs it; the model itself is described in the repository SPEC and CONTRACT.</p></noscript>
+      <div class="row">
+        <button id="btn-play" class="primary" type="button" aria-pressed="false">▶ Play</button>
+        <button id="btn-step" type="button">Step once</button>
+        <button id="btn-copy" type="button">Make a copy</button>
+        <button id="btn-scrub" type="button">Scrub / checksum</button>
+        <button id="btn-reset" type="button">Reset (same seed)</button>
+      </div>
+      <p class="keys">Keyboard: <kbd>Space</kbd> play / pause · <kbd>S</kbd> step · <kbd>C</kbd> copy · <kbd>K</kbd> scrub · <kbd>R</kbd> reset · <kbd>1</kbd> disc · <kbd>2</kbd> cylinder · <kbd>3</kbd> digital. All controls are reachable with <kbd>Tab</kbd>.</p>
+      <label class="check"><input type="checkbox" id="reduce-motion"> Reduce motion (needle moves in steps, no spinning)</label>
+    </section>
+    <section class="card" aria-labelledby="controls-h">
+      <h2 id="controls-h">Format &amp; scenario</h2>
+      <p class="sub">Changing either resets the run with the same seed, so comparisons share the same luck. The digital shadow always runs alongside for the curve.</p>
+      <fieldset><legend>Format</legend><div class="opts">
+        <label><input type="radio" name="format" value="disc" checked>Disc — roomy, wears faster</label>
+        <label><input type="radio" name="format" value="cylinder">Cylinder — small, tougher</label>
+        <label><input type="radio" name="format" value="digital">Digital — free reads, silent rot</label>
+      </div></fieldset>
+      <fieldset><legend>Scenario</legend><div class="opts">
+        <label><input type="radio" name="scenario" value="repeated_access" checked>repeated_access</label>
+        <label><input type="radio" name="scenario" value="archival">archival</label>
+        <label><input type="radio" name="scenario" value="dusty">dusty</label>
+        <label><input type="radio" name="scenario" value="copy_chain">copy_chain</label>
+        <label><input type="radio" name="scenario" value="heavy_rotation">heavy_rotation</label>
+      </div></fieldset>
+      <p class="sub" id="scenario-desc" aria-live="polite"></p>
+      <div class="counters">
+        <div class="counter"><span>Fidelity (this format)</span><b id="c-fidelity">100%</b><i id="c-fidelity-words">pristine — as cut</i></div>
+        <div class="counter"><span>Digital shadow fidelity</span><b id="c-digital">100%</b><i id="c-digital-words">exact — so far</i></div>
+        <div class="counter"><span>Plays completed</span><b id="c-plays">0 plays</b><i id="c-steps">0 steps elapsed</i></div>
+        <div class="counter"><span>Skips / segments lost</span><b id="c-skips">0 skips</b><i id="c-segments">0 segments lost</i></div>
+        <div class="counter"><span>Copies / generation</span><b id="c-copies">0 copies</b><i id="c-gen">generation 0 — the original</i></div>
+        <div class="counter"><span>Corruption (digital)</span><b id="c-rot">0 silent</b><i id="c-detected">0 detected by scrub</i></div>
+      </div>
+      <p id="verdict" aria-live="polite">Press Play. Analog will fade a little with every play; digital will look perfect — until it doesn’t.</p>
+    </section>
+  </div>
+  <section class="card" aria-labelledby="curve-h">
+    <h2 id="curve-h">Fidelity over time — graceful slope vs cliff</h2>
+    <p class="sub">Both lines face the same scenario and the same seeded luck. Analog declines visibly and predictably. Digital holds at 100% while rot accumulates unseen, then drops in steps when corruption surfaces (or when you scrub and find it).</p>
+    <div class="legend">
+      <span><span class="sw" style="background:#b5533c"></span>Analog (selected format, or disc-equivalent wear if digital is selected)</span>
+      <span><span class="sw" style="background:#2e6b62"></span>Digital shadow</span>
+    </div>
+    <canvas id="curve" width="1120" height="340" role="img" aria-label="Line chart of analog versus digital fidelity over steps. Current values are given in the counters above in words."></canvas>
+  </section>
+  <section class="card" aria-labelledby="log-h">
+    <h2 id="log-h">Event log — nothing lost silently</h2>
+    <p class="sub">Every skip, copy, scratch and detected corruption is written down here in words.</p>
+    <ol id="log" aria-live="polite" aria-label="Simulation event log"></ol>
+  </section>
+</main>
+<footer>
+  <p>Phonograph Protocol is a research toy: groove storage borrowed as a protocol shape. Not an audio product, not archival advice. Disc vs cylinder here trades capacity against durability; copies multiply analog fidelity by a factor below 1 each generation, while a digital copy of an intact source is exact — including its silent rot. Seed 20261213 — reset replays the identical run.</p>
+</footer>
+<script>
+"use strict";
+const SEED = 20261213;
+const FORMATS = {
+  disc:{label:"Disc",wear:0.0040,skip:0.020,copyFactor:0.92},
+  cylinder:{label:"Cylinder",wear:0.0016,skip:0.010,copyFactor:0.95},
+  digital:{label:"Digital",wear:0,skip:0,copyFactor:1.00}
+};
+const SCENARIOS = {
+  repeated_access:{desc:"repeated_access — steady everyday plays. Wear is the whole story for analog; digital barely notices.",playsPerStep:1,dust:1,rotPerStep:0.004,copyEvery:0},
+  archival:{desc:"archival — almost never played, years pass. Analog sits still; digital rot accumulates unseen until a scrub (auto-scrub every 60 steps).",playsPerStep:0.12,dust:0.5,rotPerStep:0.05,copyEvery:0},
+  dusty:{desc:"dusty — grit in the groove. Skip probability is five times higher and scratches persist, raising it further.",playsPerStep:1,dust:5,rotPerStep:0.004,copyEvery:0},
+  copy_chain:{desc:"copy_chain — a copy is made every 8 steps and becomes the new master. Analog generations decay; digital stays exact if intact.",playsPerStep:0.5,dust:1,rotPerStep:0.006,copyEvery:8},
+  heavy_rotation:{desc:"heavy_rotation — three plays per step, the beloved record. Analog wear races; this is where groove storage loses honestly.",playsPerStep:3,dust:1.6,rotPerStep:0.004,copyEvery:0}
+};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const $ = id => document.getElementById(id);
+const stage = $("stage"), sctx = stage.getContext("2d");
+const curve = $("curve"), cctx = curve.getContext("2d");
+const reduceBox = $("reduce-motion");
+if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) reduceBox.checked = true;
+let rng, S, playing = false, timer = null, angle = 0, needleJump = 0;
+function selected(name){return document.querySelector('input[name="'+name+'"]:checked').value;}
+function reset(){
+  rng = mulberry32(SEED);
+  S = {step:0,plays:0,skips:0,segmentsLost:0,copies:0,generation:0,fidelity:1,digitalFidelity:1,silent:0,detected:0,scratches:[],analogHist:[1],digitalHist:[1],playAcc:0,lastSkipStep:-99};
+  angle = 0; needleJump = 0;
+  $("log").innerHTML = "";
+  $("scenario-desc").textContent = SCENARIOS[selected("scenario")].desc;
+  log("Run reset. Format: "+FORMATS[selected("format")].label+". Scenario: "+selected("scenario")+". Seed "+SEED+".");
+  render(); updateCounters();
+}
+function log(msg){
+  const li = document.createElement("li");
+  li.textContent = "Step "+(S?S.step:0)+": "+msg;
+  const list = $("log"); list.prepend(li);
+  while (list.children.length > 40) list.removeChild(list.lastChild);
+}
+function fidelityWords(f,digital){
+  if(digital){
+    if(f>=0.995) return "exact — so far";
+    if(f>=0.85) return "mostly intact — corruption has surfaced";
+    if(f>=0.6) return "damaged — a cliff, not a slope";
+    if(f>0.05) return "badly corrupted — recovery doubtful";
+    return "effectively lost";
+  }
+  if(f>=0.995) return "pristine — as cut";
+  if(f>=0.92) return "nearly new — faint surface noise";
+  if(f>=0.80) return "good — audibly worn, fully legible";
+  if(f>=0.62) return "worn — hiss and softened detail";
+  if(f>=0.42) return "poor — much detail gone, still recognisable";
+  if(f>0.05) return "faint — a ghost of the original";
+  return "effectively lost";
+}
+function doCopy(manual){
+  const fmt = FORMATS[selected("format")];
+  S.copies++; S.generation++;
+  if(selected("format")==="digital"){
+    log(S.silent>0
+      ? "Copy #"+S.copies+" (generation "+S.generation+"): digital copy is exact — including "+S.silent+" silent corruption(s) nobody has detected yet. The rot is now faithfully replicated."
+      : "Copy #"+S.copies+" (generation "+S.generation+"): digital copy exact, fidelity unchanged at "+Math.round(S.fidelity*100)+"%.");
+  } else {
+    const before = S.fidelity; S.fidelity *= fmt.copyFactor;
+    log("Copy #"+S.copies+" (generation "+S.generation+"): analog copy keeps "+Math.round(fmt.copyFactor*100)+"% of its parent — fidelity "+Math.round(before*100)+"% → "+Math.round(S.fidelity*100)+"%. The copy is now the master.");
+  }
+  if(manual){render();updateCounters();}
+}
+function doScrub(manual){
+  if(S.silent>0){
+    const found = S.silent; S.detected += found;
+    S.digitalFidelity = Math.max(0, S.digitalFidelity - Math.min(0.55, 0.09*found));
+    if(selected("format")==="digital") S.fidelity = S.digitalFidelity;
+    log("Scrub/checksum: found "+found+" silent corruption(s). Digital fidelity falls off its cliff to "+Math.round(S.digitalFidelity*100)+"% — the damage was there all along, just unreported.");
+    S.silent = 0;
+  } else log("Scrub/checksum: clean. No silent corruption found — this time.");
+  if(manual){render();updateCounters();}
+}
+function stepOnce(){
+  const fmtName = selected("format"), fmt = FORMATS[fmtName], sc = SCENARIOS[selected("scenario")];
+  S.step++;
+  if(rng() < sc.rotPerStep){ S.silent++; if(S.silent===1) log("A bit has rotted in the digital shadow. Nobody knows yet — real systems get no witness counter like the one above."); }
+  S.playAcc += sc.playsPerStep;
+  let playsNow = Math.floor(S.playAcc); S.playAcc -= playsNow;
+  for(let i=0;i<playsNow;i++){
+    S.plays++;
+    if(fmtName!=="digital"){
+      S.fidelity = Math.max(0, S.fidelity - fmt.wear*(0.7+0.6*rng()));
+      if(rng() < fmt.skip*sc.dust + S.scratches.length*0.004){
+        S.skips++; S.segmentsLost++; S.lastSkipStep = S.step; needleJump = 1;
+        const scratch = rng() < 0.45;
+        if(scratch) S.scratches.push(rng()*Math.PI*2);
+        log("Needle skip on play "+S.plays+": a segment is lost (total "+S.segmentsLost+")."+(scratch?" It left a scratch — future skips are now more likely, permanently.":" Dust, this time; no new scratch."));
+      }
+    } else S.fidelity = S.digitalFidelity;
+  }
+  if(sc.copyEvery && S.step % sc.copyEvery === 0) doCopy(false);
+  if(selected("scenario")==="archival" && S.step % 60 === 0) doScrub(false);
+  S.analogHist.push(fmtName==="digital" ? Math.max(0,1-0.004*S.plays) : S.fidelity);
+  S.digitalHist.push(S.digitalFidelity);
+  if(S.analogHist.length>400){S.analogHist.shift();S.digitalHist.shift();}
+  render(); updateCounters();
+}
+function updateCounters(){
+  const fmtName = selected("format");
+  $("c-fidelity").textContent = Math.round(S.fidelity*100)+"%";
+  $("c-fidelity-words").textContent = fidelityWords(S.fidelity, fmtName==="digital");
+  $("c-digital").textContent = Math.round(S.digitalFidelity*100)+"%";
+  $("c-digital-words").textContent = S.silent>0 ? "looks exact — but "+S.silent+" silent corruption(s) are hiding" : fidelityWords(S.digitalFidelity,true);
+  $("c-plays").textContent = S.plays+" play"+(S.plays===1?"":"s");
+  $("c-steps").textContent = S.step+" steps elapsed";
+  $("c-skips").textContent = S.skips+" skip"+(S.skips===1?"":"s");
+  $("c-segments").textContent = S.segmentsLost+" segment"+(S.segmentsLost===1?"":"s")+" lost, all counted";
+  $("c-copies").textContent = S.copies+" cop"+(S.copies===1?"y":"ies");
+  $("c-gen").textContent = S.generation===0 ? "generation 0 — the original" : "generation "+S.generation+" — a copy of a copy"+(S.generation>1?" of a copy":"");
+  $("c-rot").textContent = S.silent+" silent";
+  $("c-detected").textContent = S.detected+" detected by scrub";
+  if(S.step===0) return;
+  const v = $("verdict");
+  if(fmtName==="digital" && S.silent>0) v.textContent = "Digital verdict: perfect on paper, "+S.silent+" corruption(s) in hiding. Scrub to find out what you actually have.";
+  else if(fmtName==="digital") v.textContent = "Digital verdict: down to "+Math.round(S.fidelity*100)+"% after the scrub surfaced the rot — it did not fade, it fell. That cliff is the honest cost of free reads.";
+  else if(S.fidelity>=0.9) v.textContent = FORMATS[fmtName].label+" verdict: holding up — "+Math.round(S.fidelity*100)+"% fidelity after "+S.plays+" plays, and every loss so far was visible as it happened.";
+  else if(S.fidelity>=0.6) v.textContent = FORMATS[fmtName].label+" verdict: gracefully degraded to "+Math.round(S.fidelity*100)+"%. You can hear exactly how worn it is — no surprises left.";
+  else v.textContent = FORMATS[fmtName].label+" verdict: down to "+Math.round(S.fidelity*100)+"% — this is where groove storage loses, honestly and in plain sight.";
+}
+function render(){drawStage();drawCurve();}
+function grooveAlpha(wear){return Math.max(0.12,0.95-wear*0.85);}
+function drawStage(){
+  const W=stage.width,H=stage.height,fmt=selected("format");
+  sctx.clearRect(0,0,W,H);
+  const wear = 1-(fmt==="digital"?S.digitalFidelity:S.fidelity);
+  if(!reduceBox.checked && playing) angle += 0.05; else angle = (S.plays%60)/60*Math.PI*2;
+  if(needleJump>0) needleJump = Math.max(0,needleJump-0.08);
+  if(fmt==="disc") drawDisc(W,H,wear); else if(fmt==="cylinder") drawCylinder(W,H,wear); else drawDigital(W,H);
+  sctx.fillStyle="#e8dcc2";sctx.font="600 17px system-ui, sans-serif";sctx.textAlign="center";
+  sctx.fillText(fmt==="digital"
+    ? "Digital store — reads are free · "+S.silent+" silent corruption(s) hiding"
+    : FORMATS[fmt].label+" — fidelity "+Math.round(S.fidelity*100)+"% ("+fidelityWords(S.fidelity,false)+") · groove "+(wear>0.35?"visibly faded":"still dark and deep"), W/2, H-18);
+  if(S.step-S.lastSkipStep<3 && S.skips>0){
+    sctx.fillStyle="#e0a458";sctx.font="700 19px system-ui, sans-serif";
+    sctx.fillText("⚠ SKIP — segment lost (see log)", W/2, 34);
+  }
+}
+function drawDisc(W,H,wear){
+  const cx=W/2,cy=H/2-14,R=228;
+  sctx.beginPath();sctx.arc(cx,cy,R,0,7);sctx.fillStyle="#241b13";sctx.fill();
+  sctx.strokeStyle="#0d0a07";sctx.lineWidth=3;sctx.stroke();
+  sctx.beginPath();
+  for(let t=0;t<=Math.PI*2*26;t+=0.06){
+    const r=52+(R-66)*(t/(Math.PI*2*26));
+    const x=cx+r*Math.cos(t+angle),y=cy+r*Math.sin(t+angle);
+    if(t===0)sctx.moveTo(x,y);else sctx.lineTo(x,y);
+  }
+  sctx.strokeStyle="rgba(216,190,140,"+grooveAlpha(wear)+")";sctx.lineWidth=1.6;sctx.stroke();
+  sctx.strokeStyle="rgba(224,164,88,.85)";sctx.lineWidth=2;
+  for(const a of S.scratches){
+    sctx.beginPath();
+    sctx.moveTo(cx+60*Math.cos(a),cy+60*Math.sin(a));
+    sctx.lineTo(cx+(R-14)*Math.cos(a),cy+(R-14)*Math.sin(a));
+    sctx.stroke();
+  }
+  sctx.beginPath();sctx.arc(cx,cy,50,0,7);sctx.fillStyle="#b5533c";sctx.fill();
+  sctx.fillStyle="#f4eee3";sctx.font="700 13px system-ui, sans-serif";sctx.textAlign="center";
+  sctx.fillText("PHONOGRAPH",cx,cy-4);sctx.fillText("PROTOCOL",cx,cy+13);
+  sctx.beginPath();sctx.arc(cx,cy,6,0,7);sctx.fillStyle="#f4eee3";sctx.fill();
+  const progress=Math.min(1,(S.plays%120)/120);
+  const nr=R-18-progress*(R-84), na=-0.72+needleJump*0.35;
+  const nx=cx+nr*Math.cos(na),ny=cy+nr*Math.sin(na),px=cx+R+62,py=cy-R+6;
+  sctx.strokeStyle="#c8a86a";sctx.lineWidth=7;sctx.lineCap="round";
+  sctx.beginPath();sctx.moveTo(px,py);sctx.lineTo(nx,ny);sctx.stroke();
+  sctx.beginPath();sctx.arc(px,py,17,0,7);sctx.fillStyle="#a87f3d";sctx.fill();
+  sctx.beginPath();sctx.arc(nx,ny,7+needleJump*5,0,7);
+  sctx.fillStyle=needleJump>0.3?"#e0a458":"#e8dcc2";sctx.fill();
+  sctx.fillStyle="#e8dcc2";sctx.font="600 13px system-ui, sans-serif";
+  sctx.fillText("needle",nx,ny-16);
+}
+function drawCylinder(W,H,wear){
+  const x0=110,x1=W-110,y0=120,y1=H-130;
+  const grad=sctx.createLinearGradient(x0,0,x1,0);
+  grad.addColorStop(0,"#17110c");grad.addColorStop(0.5,"#3a2c1e");grad.addColorStop(1,"#17110c");
+  sctx.fillStyle=grad;sctx.fillRect(x0,y0,x1-x0,y1-y0);
+  sctx.strokeStyle="#0d0a07";sctx.lineWidth=3;sctx.strokeRect(x0,y0,x1-x0,y1-y0);
+  sctx.strokeStyle="rgba(216,190,140,"+grooveAlpha(wear)+")";sctx.lineWidth=1.6;
+  for(let i=0;i<34;i++){
+    const y=y0+14+i*((y1-y0-28)/33);
+    sctx.beginPath();
+    for(let x=x0+8;x<=x1-8;x+=8) sctx.lineTo(x,y+Math.sin((x-x0)/46+angle*2+i)*2.2);
+    sctx.stroke();
+  }
+  sctx.strokeStyle="rgba(224,164,88,.85)";sctx.lineWidth=2;
+  S.scratches.forEach((a,i)=>{
+    const x=x0+30+((a*97+i*61)%(x1-x0-60));
+    sctx.beginPath();sctx.moveTo(x,y0+10);sctx.lineTo(x+14,y1-10);sctx.stroke();
+  });
+  sctx.fillStyle="#a87f3d";
+  sctx.fillRect(x0-16,y0-8,16,y1-y0+16);sctx.fillRect(x1,y0-8,16,y1-y0+16);
+  const progress=Math.min(1,(S.plays%120)/120);
+  const nx=x0+24+progress*(x1-x0-48)+needleJump*26;
+  sctx.strokeStyle="#c8a86a";sctx.lineWidth=6;sctx.lineCap="round";
+  sctx.beginPath();sctx.moveTo(nx,y0-52);sctx.lineTo(nx,y0+26);sctx.stroke();
+  sctx.beginPath();sctx.arc(nx,y0+30,7+needleJump*5,0,7);
+  sctx.fillStyle=needleJump>0.3?"#e0a458":"#e8dcc2";sctx.fill();
+  sctx.fillStyle="#e8dcc2";sctx.font="600 13px system-ui, sans-serif";sctx.textAlign="center";
+  sctx.fillText("needle carriage — cylinder: less room, slower wear",W/2,y0-66);
+}
+function drawDigital(W,H){
+  const cols=16,rows=9,bw=34,bh=34,gap=7;
+  const x0=(W-cols*(bw+gap))/2,y0=92;
+  let idx=0;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++,idx++){
+    const x=x0+c*(bw+gap),y=y0+r*(bh+gap);
+    const rotted=idx<S.silent*3;
+    const surfaced=idx>=S.silent*3 && idx<S.silent*3+Math.round((1-S.digitalFidelity)*40);
+    sctx.fillStyle=surfaced?"#b5533c":"#2e6b62";
+    sctx.globalAlpha=surfaced?0.95:0.55+((idx*37)%40)/100;
+    sctx.fillRect(x,y,bw,bh);sctx.globalAlpha=1;
+    sctx.fillStyle="#f4eee3";sctx.font="700 15px ui-monospace, monospace";sctx.textAlign="center";
+    sctx.fillText(rotted?"?":(idx%2?"1":"0"),x+bw/2,y+bh/2+5);
+  }
+  sctx.fillStyle="#e8dcc2";sctx.font="600 14px system-ui, sans-serif";
+  sctx.fillText("Blocks marked ? have rotted silently — the store still reports 100% until a scrub.",W/2,y0+rows*(bh+gap)+30);
+}
+function drawCurve(){
+  const W=curve.width,H=curve.height,L=64,R=W-150,T=26,B=H-46;
+  cctx.clearRect(0,0,W,H);
+  cctx.strokeStyle="#d8cbb2";cctx.lineWidth=1;
+  cctx.fillStyle="#6d5f4c";cctx.font="13px system-ui, sans-serif";cctx.textAlign="right";
+  for(const f of [0,0.25,0.5,0.75,1]){
+    const y=B-f*(B-T);
+    cctx.beginPath();cctx.moveTo(L,y);cctx.lineTo(R,y);cctx.stroke();
+    cctx.fillText(Math.round(f*100)+"%",L-8,y+4);
+  }
+  cctx.textAlign="left";cctx.fillText("fidelity",L,T-8);
+  cctx.fillText("steps →  (now: step "+S.step+")",L,H-14);
+  const n=Math.max(S.analogHist.length,2);
+  const X=i=>L+(i/(n-1))*(R-L), Y=f=>B-f*(B-T);
+  function line(hist,color,label){
+    cctx.beginPath();
+    hist.forEach((f,i)=>{if(i===0)cctx.moveTo(X(i),Y(f));else cctx.lineTo(X(i),Y(f));});
+    cctx.strokeStyle=color;cctx.lineWidth=3;cctx.stroke();
+    const last=hist[hist.length-1];
+    cctx.beginPath();cctx.arc(X(hist.length-1),Y(last),5,0,7);cctx.fillStyle=color;cctx.fill();
+    cctx.font="700 15px system-ui, sans-serif";
+    cctx.fillText(label+" "+Math.round(last*100)+"%",R+12,Y(last)+5);
+  }
+  line(S.digitalHist,"#2e6b62","Digital");
+  line(S.analogHist,"#b5533c","Analog");
+}
+function setPlaying(on){
+  playing=on;
+  const btn=$("btn-play");
+  btn.textContent=on?"❚❚ Pause":"▶ Play";
+  btn.setAttribute("aria-pressed",String(on));
+  clearInterval(timer);timer=null;
+  if(on){
+    timer=setInterval(stepOnce,reduceBox.checked?420:240);
+    if(!reduceBox.checked)(function spin(){if(playing&&!reduceBox.checked){render();requestAnimationFrame(spin);}})();
+  }
+}
+$("btn-play").addEventListener("click",()=>setPlaying(!playing));
+$("btn-step").addEventListener("click",()=>{setPlaying(false);stepOnce();});
+$("btn-copy").addEventListener("click",()=>doCopy(true));
+$("btn-scrub").addEventListener("click",()=>doScrub(true));
+$("btn-reset").addEventListener("click",()=>{setPlaying(false);reset();});
+document.querySelectorAll('input[name="format"], input[name="scenario"]').forEach(el=>el.addEventListener("change",()=>{setPlaying(false);reset();}));
+reduceBox.addEventListener("change",()=>{if(playing)setPlaying(true);render();});
+document.addEventListener("keydown",e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const tag=(e.target.tagName||"").toLowerCase();
+  const k=e.key.toLowerCase();
+  if(k===" "&&tag!=="button"&&tag!=="input"){e.preventDefault();setPlaying(!playing);}
+  else if(k==="s"){setPlaying(false);stepOnce();}
+  else if(k==="c")doCopy(true);
+  else if(k==="k")doScrub(true);
+  else if(k==="r"){setPlaying(false);reset();}
+  else if(["1","2","3"].includes(k)){
+    document.querySelector('input[name="format"][value="'+["disc","cylinder","digital"][Number(k)-1]+'"]').checked=true;
+    setPlaying(false);reset();
+  }
+});
+reset();
+requestAnimationFrame(()=>setTimeout(()=>{$("loading").hidden=true;render();},350));
+</script>
 </body>
 </html>
